@@ -1,0 +1,25 @@
+# ===== 凭证 / 隐私（严禁上传）=====
+授权码.txt
+ugrok token.txt
+daq_project/PROGRESS.md
+daq_project/config.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+
+# ===== 日志 / 临时输出 =====
+*.log
+monitor.log
+dhcp_out.log
+
+# ===== 设备端数据 =====
+daq_project/data/
+
+# ===== 临时目录 / 无关产物 =====
+xlsx_content_tmp/
+xlsx_tables_tmp/
+副本*.xlsx
+scan_feetech.py
+scan_servo.py
+scan_servo2.py

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>DAQ 数据采集配置</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;background:#f5f7fa;padding:12px}
+h2{font-size:18px;margin:16px 0 8px;color:#333}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.card h3{font-size:15px;margin-bottom:10px;color:#764ba2}
+.tabs{display:flex;gap:0;margin-bottom:0}
+.tab{padding:10px 18px;border:none;background:#e8e8e8;font-size:13px;cursor:pointer;border-radius:8px 8px 0 0}
+.tab.active{background:#667eea;color:#fff}
+.tab-content{display:block}
+.topbar{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:16px;border-radius:10px;text-align:center;margin-bottom:12px}
+.topbar h1{font-size:22px}
+.topbar p{font-size:13px;opacity:.85;margin-top:4px}
+.channel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.ch-card{background:#fff;border:1px solid #eef0f4;border-radius:12px;padding:14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.ch-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.ch-name{font-size:14px;font-weight:600;color:#333}
+.ch-raw{font-size:11px;color:#aaa}
+.ch-value{font-size:32px;font-weight:700;color:#667eea;line-height:1;margin:4px 0 10px}
+.ch-unit{font-size:14px;color:#999;margin-left:4px;font-weight:500}
+.chart{width:100%;height:70px;display:block}
+.status-chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;color:#fff}
+.chip-ok{background:#27ae60}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>&#x1F4CA; 数据采集系统</h1>
+  <p>通道配置 · 实时监测 · 邮件推送</p>
+</div>
+
+<div class="tabs">
+  <button class="tab active">实时数据</button>
+  <button class="tab">通道配置</button>
+  <button class="tab">邮件设置</button>
+  <button class="tab">系统日志</button>
+</div>
+
+<div class="tab-content">
+  <div class="card">
+    <h3>&#x1F4CD; 实时电压 / GPS　<span style="font-size:11px;font-weight:400;color:#27ae60;float:right">采集运行中 10 Hz · ADC 在线 · 已连接</span></h3>
+    <div class="channel-grid" id="live-data"></div>
+  </div>
+
+  <div class="card" style="padding:12px 0 0;box-shadow:none;border-top:1px dashed #e0e0e0">
+    <h3 style="margin:0 0 10px 14px">&#x1F697; OBD 车辆数据 <span style="font-size:11px;font-weight:400;color:#999">[D3 11bit/500k · PCAN-USB]</span></h3>
+    <div class="channel-grid" id="obd-data" style="padding:0 14px 4px"></div>
+  </div>
+</div>
+
+<script>
+function spark(data, color){
+  var w=280,h=70,pad=6;
+  var min=Math.min.apply(null,data), max=Math.max.apply(null,data);
+  if(max-min<0.001)max=min+0.001;
+  var n=data.length-1, pts='';
+  for(var i=0;i<data.length;i++){
+    var x=pad+(w-pad*2)*i/n;
+    var y=h-pad-(h-pad*2)*(data[i]-min)/(max-min);
+    pts+=(i?' ':'')+x.toFixed(1)+','+y.toFixed(1);
+  }
+  return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'
+    +'<defs><linearGradient id="g'+color.slice(1)+'" x1="0" y1="0" x2="0" y2="1">'
+    +'<stop offset="0%" stop-color="'+color+'" stop-opacity="0.25"/>'
+    +'<stop offset="100%" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'
+    +'<polygon points="'+pts+' '+w+','+h+' '+pad+','+h+'" fill="url(#g'+color.slice(1)+')"/>'
+    +'<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/></svg>';
+}
+
+function rnd(base, amp, n){var a=[];for(var i=0;i<n;i++){a.push(base+(Math.random()-0.5)*amp);}return a;}
+
+var chans=[
+  {name:'冷却液温度', raw:'2.145', v:'87.320', unit:'&#8451;',  color:'#e74c3c', d:rnd(87,1.2,40)},
+  {name:'机油压力',   raw:'1.482', v:'0.412',  unit:'MPa',     color:'#667eea', d:rnd(0.41,0.01,40)},
+  {name:'进气温度',   raw:'1.973', v:'42.500', unit:'&#8451;',  color:'#f39c12', d:rnd(42,0.6,40)},
+  {name:'蓄电池电压', raw:'3.942', v:'13.860', unit:'V',       color:'#27ae60', d:rnd(13.86,0.05,40)},
+  {name:'燃油压力',   raw:'2.664', v:'312.480',unit:'kPa',     color:'#8e44ad', d:rnd(312,3,40)}
+];
+
+var h='';
+for(var i=0;i<chans.length;i++){
+  var c=chans[i];
+  h+='<div class="ch-card">'
+   + '<div class="ch-head"><span class="ch-name">'+c.name+'</span><span class="ch-raw">原始 '+c.raw+'V</span></div>'
+   + '<div class="ch-value">'+c.v+'<span class="ch-unit">'+c.unit+'</span></div>'
+   + spark(c.d,c.color)
+   + '</div>';
+}
+h+='<div class="ch-card"><div class="ch-head"><span class="ch-name">GPS 纬度</span><span class="ch-raw">定位有效 08 星</span></div>'
+  +'<div class="ch-value">34.723815<span class="ch-unit">&#176;</span></div></div>';
+h+='<div class="ch-card"><div class="ch-head"><span class="ch-name">GPS 经度</span><span class="ch-raw">NMEA /dev/ttyS0</span></div>'
+  +'<div class="ch-value">113.623170<span class="ch-unit">&#176;</span></div></div>';
+h+='<div class="ch-card"><div class="ch-head"><span class="ch-name">速度</span><span class="ch-raw">UTC 08:42:16</span></div>'
+  +'<div class="ch-value">45.6<span class="ch-unit">km/h</span></div></div>';
+document.getElementById('live-data').innerHTML=h;
+
+var obd=[
+  ['发动机转速','1865','rpm'],['车速','46','km/h'],['冷却液温度','87','&#8451;'],['节气门位置','18.4','%'],
+  ['发动机负荷','32.5','%'],['点火提前角','12.5','&#176;'],['发动机状态','运行',''],['故障码','无','']
+];
+var oh='';
+for(var k=0;k<obd.length;k++){
+  var col=(obd[k][0]==='发动机状态')?'color:#27ae60':((obd[k][0]==='故障码')?'color:#27ae60':'');
+  oh+='<div class="ch-card"><div class="ch-head"><span class="ch-name">'+obd[k][0]+'</span></div>'
+    + '<div class="ch-value" style="font-size:26px;'+col+'">'+obd[k][1]+'<span class="ch-unit">'+obd[k][2]+'</span></div></div>';
+}
+document.getElementById('obd-data').innerHTML=oh;
+</script>
+</body>
+</html>
