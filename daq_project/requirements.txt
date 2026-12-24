@@ -3,3 +3,4 @@ pyserial>=3.5
 pynmea2>=1.18
 flask>=3.0
 apscheduler>=3.10
+python-can>=4.0
